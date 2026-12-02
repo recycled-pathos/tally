@@ -5,11 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0c1310" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Log drinks and dry days. Everything stays on your phone.">
+<meta name="description" content="A simple daily tally. Everything stays on your phone.">
+<meta name="apple-mobile-web-app-title" content="Tally">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Dry Days</title>
+<title>Tally</title>
+<script>try{if(localStorage.getItem('tally.lock'))document.documentElement.classList.add('locked')}catch(e){}</script>
 <style>
 /*
 VOICE: kind and quick, a pocket habit tool that never lectures.
@@ -170,6 +172,29 @@ textarea{resize:vertical;display:block;line-height:1.4}
 .tabs a[aria-current=page] svg{color:var(--dry);stroke-width:2.4}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:9;display:flex;align-items:center;gap:6px;background:var(--ink);color:var(--bg);border-radius:14px;padding:4px 4px 4px 16px;min-height:48px;width:max-content;max-width:calc(100vw - 32px);box-shadow:0 8px 24px rgb(0 0 0/.25);font-weight:600}
 .toast button{min-height:40px;border:0;border-radius:10px;padding:0 14px;background:transparent;color:inherit;font-weight:800;text-decoration:underline}
+/* app lock */
+.locked main,.locked .tabs,.locked .toast,.locked .modal,.veil main,.veil .tabs,.veil .toast,.veil .modal{visibility:hidden}
+#lock{position:fixed;inset:0;z-index:20;background:var(--bg);display:none;align-items:center;justify-content:center;padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);overflow-y:auto}
+.locked #lock{display:flex}
+.lk{width:100%;max-width:320px;display:grid;justify-items:center;text-align:center;gap:6px}
+.lk img{width:64px;height:64px;border-radius:15px}
+.lk h1{font-size:26px;margin-top:6px}
+#lkMsg{min-height:1.5em;margin:0}
+#lkMsg.err{color:var(--l3);font-weight:700}
+.lk-dots{display:flex;gap:14px;justify-content:center;height:16px;margin:14px 0 22px}
+.lk-dots i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--mute)}
+.lk-dots i.on{background:var(--ink);box-shadow:none}
+.lk-dots.shake{animation:shake .35s}
+@keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
+@media(prefers-reduced-motion:reduce){.lk-dots.shake{animation:none}}
+.pad{display:grid;grid-template-columns:repeat(3,72px);gap:14px 22px;justify-content:center}
+.pad button{width:72px;height:72px;border-radius:50%;border:0;background:var(--surf);font-size:28px;font-weight:700;padding:0;display:grid;place-items:center}
+.pad button:active{background:var(--line)}
+.pad button:disabled{opacity:.35}
+.pad .pk-t{background:transparent;font-size:16px}
+.lk-links{display:flex;gap:8px;justify-content:center;margin-top:18px;min-height:44px}
+.lk-links button{border:0;background:transparent;color:var(--mute);font-weight:700;text-decoration:underline;min-height:44px;padding:0 10px}
+#lkReset p{margin:0 0 12px}
 .modal{position:fixed;inset:0;z-index:10;background:rgb(0 0 0/.45);display:grid;place-items:center;padding:20px}
 .mbox{background:var(--bg);border-radius:20px;padding:20px;max-width:400px;width:100%;box-shadow:0 20px 50px rgb(0 0 0/.3)}
 .mbox .btns{justify-content:flex-end;margin-bottom:0}
@@ -248,6 +273,9 @@ textarea{resize:vertical;display:block;line-height:1.4}
   <p class="mute small">Size and strength set how much each drink counts. Add a price to track spending. Changes apply to drinks you add from now on.</p>
   <div id="presetEd"></div>
   <button class="ghost wide" id="addPreset">Add a drink type</button>
+  <h2>App lock</h2>
+  <p class="mute" id="lockInfo"></p>
+  <div class="btns" id="lockBtns"></div>
   <h2>Backup</h2>
   <p class="mute">Your log lives only in this browser on this phone. Clearing Chrome's site data or uninstalling the app deletes it, so save a backup now and then.</p>
   <p id="frameNote" class="mute small" hidden>Downloads are blocked in this preview. Use Copy, or open the installed app.</p>
@@ -272,10 +300,32 @@ textarea{resize:vertical;display:block;line-height:1.4}
 </nav>
 <div id="toast" class="toast" role="status" hidden><span id="tText"></span><button id="tUndo">Undo</button></div>
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mText"><div class="mbox"><p id="mText"></p><div class="btns"><button class="ghost" id="mNo">Cancel</button><button class="big sm danger" id="mYes">OK</button></div></div></div>
+<div id="lock" role="dialog" aria-modal="true" aria-labelledby="lkT">
+  <div class="lk">
+    <img src="icon.svg" alt="">
+    <h1 id="lkT">Tally</h1>
+    <div id="lkMain" style="display:contents">
+      <p id="lkMsg" class="mute" aria-live="polite">Enter your PIN</p>
+      <div id="lkDots" class="lk-dots" aria-hidden="true"></div>
+      <div class="pad" id="pad">
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button>
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button>
+        <button data-k="ok" class="pk-t" id="lkOk">OK</button><button data-k="0">0</button>
+        <button data-k="del" class="pk-t" aria-label="Delete"><svg class="i" viewBox="0 0 24 24"><path d="M9 5h11v14H9l-6-7z"/><path d="M12.5 9.5l5 5M17.5 9.5l-5 5"/></svg></button>
+      </div>
+      <div class="lk-links"><button id="lkCancel">Cancel</button><button id="lkForgot">Forgot PIN?</button></div>
+    </div>
+    <div id="lkReset" hidden>
+      <p>Without the PIN, the only way back in is to erase everything saved in this app on this phone. You can then restore a backup if you have one.</p>
+      <div class="btns" style="justify-content:center"><button class="ghost" id="lkBack">Back</button><button class="big sm danger" id="lkErase">Erase and start over</button></div>
+    </div>
+  </div>
+</div>
 
 <script>
 {
-const KEY='drydays.v1';
+const KEY='tally.v1',OLDKEY='drydays.v1',LOCK='tally.lock';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -313,7 +363,11 @@ function clean(o){
 
 let S,demo=false,storeOK=true,persisted=false,view='log',cur,calM;
 function load(){
-  let raw=null;try{raw=localStorage.getItem(KEY);storeOK=true}catch(e){storeOK=false}
+  let raw=null;try{raw=localStorage.getItem(KEY);storeOK=true;
+    // carry over a log saved under the app's earlier name
+    const old=localStorage.getItem(OLDKEY);
+    if(old!==null){if(raw===null){localStorage.setItem(KEY,old);raw=old}localStorage.removeItem(OLDKEY)}
+    localStorage.removeItem(OLDKEY+'.broken')}catch(e){storeOK=false}
   try{S=clean(raw?JSON.parse(raw):null)}catch(e){try{localStorage.setItem(KEY+'.broken',raw)}catch(_){}S=fresh()}}
 function save(){
   if(demo)return;
@@ -485,11 +539,13 @@ function renderMore(){
   $('#presetEd').innerHTML=S.presets.map((p,i)=>`<div class="prow" data-i="${i}"><label class="full">Name<input data-f="name" value="${esc(p.name)}" maxlength="40" autocomplete="off"></label><label>Size (ml)<input data-f="ml" inputmode="decimal" autocomplete="off" value="${p.ml}"></label><label>Alcohol %<input data-f="abv" inputmode="decimal" autocomplete="off" value="${p.abv}"></label><label>Price<input data-f="price" inputmode="decimal" autocomplete="off" value="${p.price||''}" placeholder="–"></label><div class="pfoot"><span class="mute small pinfo">${pinfo(p)}</span><button class="ghost sm danger" data-del="${i}">Remove</button></div></div>`).join('');
   const n=Object.keys(S.days).length;
   $('#storeInfo').textContent=demo?'Showing sample data; your own log is untouched.':`${plural(n,'day')} saved on this device${persisted?', protected from automatic clean-up':''}.`;
+  $('#lockInfo').textContent=!canLock?'App lock works once the app is opened from its https address.':L?`On. The app asks for your PIN when you open it, or when you come back to it after more than ${GRACE/1e3} seconds. Backup files aren't protected by the PIN.`:'Off. Set a PIN so someone who picks up your phone can’t open your log.';
+  $('#lockBtns').innerHTML=!canLock?'':L?'<button class="ghost" id="pinLockNow">Lock now</button><button class="ghost" id="pinChange">Change PIN</button><button class="ghost danger" id="pinOff">Turn off</button>':'<button class="ghost" id="pinSet">Set a PIN</button>';
   $('#frameNote').hidden=!framed;$('#dlJson').hidden=$('#dlCsv').hidden=framed;
-  $('#installBox').innerHTML=standalone()?'<p>Installed. Dry Days runs as an app on this phone and works offline.</p>':bip?'<button class="big" id="installBtn">Install on this phone</button>':'<p class="mute">In Chrome on Android, open the ⋮ menu and choose <b>Add to home screen</b> or <b>Install app</b>. It then opens full screen and works offline.</p>'}
+  $('#installBox').innerHTML=standalone()?'<p>Installed. Tally runs as an app on this phone and works offline.</p>':bip?'<button class="big" id="installBtn">Install on this phone</button>':'<p class="mute">In Chrome on Android, open the ⋮ menu and choose <b>Add to home screen</b> or <b>Install app</b>. It then opens full screen and works offline.</p>'}
 
 /* backup */
-const backup=()=>JSON.stringify({app:'Dry Days',exported:new Date().toISOString(),...S});
+const backup=()=>JSON.stringify({app:'Tally',exported:new Date().toISOString(),...S});
 function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 function csv(){
   const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return /[",;\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
@@ -498,7 +554,7 @@ function csv(){
   return rows.map(r=>r.map(q).join(',')).join('\n')}
 async function restore(text){
   let o;try{o=JSON.parse(text)}catch(e){o=null}
-  if(!o||typeof o.days!=='object'){toast('That doesn’t look like a Dry Days backup');return}
+  if(!o||typeof o.days!=='object'){toast('That doesn’t look like a Tally backup');return}
   const n=clean(o);
   if(!await ask(`Replace what's on this phone with this backup (${plural(Object.keys(n.days).length,'logged day')})?`,'Replace'))return;
   if(demo)exitDemo();
@@ -524,6 +580,85 @@ function sample(){
   return s}
 function enterDemo(){demo=true;S=sample();render();window.scrollTo(0,0)}
 function exitDemo(){demo=false;load();render()}
+
+/* app lock: a PIN screen in front of the app. The PIN itself is never stored, only a salted PBKDF2 hash. */
+const GRACE=15e3,TRIES=5,IT=2e5,canLock=!!(self.crypto&&crypto.subtle);
+const html=document.documentElement;
+const lockGet=()=>{try{const o=JSON.parse(localStorage.getItem(LOCK));return o&&o.hash&&o.salt?o:null}catch(e){return null}};
+const lockPut=o=>{try{o?localStorage.setItem(LOCK,JSON.stringify(o)):localStorage.removeItem(LOCK);return true}catch(e){return false}};
+const b64=u=>btoa(String.fromCharCode(...u)),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(pin,salt,it){
+  const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+  return b64(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},k,256)))}
+let L=lockGet(),padMode=null,entry='',first='',after=null,busy=false,waitT,hiddenAt=0;
+const waitLeft=()=>L?Math.max(0,(L.until||0)-Date.now()):0;
+function dots(){
+  const n=padMode==='new'?Math.max(4,entry.length):padMode==='confirm'?first.length:L?.len||4;
+  $('#lkDots').innerHTML=Array.from({length:n},(_,i)=>`<i class="${i<entry.length?'on':''}"></i>`).join('');
+  $('#lkOk').style.visibility=padMode==='new'?'visible':'hidden';$('#lkOk').disabled=entry.length<4}
+function say(msg,err){const m=$('#lkMsg');m.textContent=msg;m.classList.toggle('err',!!err)}
+function showPad(mode,msg){
+  padMode=mode;entry='';if(mode!=='confirm')first='';
+  $('#lkMain').hidden=false;$('#lkReset').hidden=true;
+  $('#lkCancel').hidden=mode==='unlock';$('#lkForgot').hidden=mode!=='unlock';
+  html.classList.add('locked');html.classList.remove('veil');say(msg);dots();
+  if(waitLeft()&&(mode==='unlock'||mode==='verify'))countdown()}
+function closePad(){padMode=null;entry=first='';clearInterval(waitT);html.classList.remove('locked','veil');const f=after;after=null;f?.()}
+function lockNow(){after=null;if(!canLock){html.classList.add('locked');$('#pad').hidden=true;$('.lk-links').hidden=true;say('Open the app from its web address to unlock it.');return}showPad('unlock','Enter your PIN')}
+function verify(msg,then){showPad('verify',msg);after=then}
+function countdown(){
+  clearInterval(waitT);
+  const t=()=>{const s=Math.ceil(waitLeft()/1e3);if(s>0)say(`Too many wrong tries. Try again in ${s} s`,true);else{clearInterval(waitT);say(padMode==='verify'?'Enter your current PIN':'Enter your PIN')}};
+  t();waitT=setInterval(t,1000)}
+function wrong(msg){entry='';dots();const d=$('#lkDots');d.classList.remove('shake');void d.offsetWidth;d.classList.add('shake');try{navigator.vibrate?.(80)}catch(e){}say(msg,true)}
+function press(k){
+  if(busy||!padMode)return;
+  if(k==='del'){entry=entry.slice(0,-1);dots();return}
+  if(k==='ok'){if(padMode==='new'&&entry.length>=4)submit();return}
+  if((padMode==='unlock'||padMode==='verify')&&waitLeft())return;
+  const max=padMode==='new'?8:padMode==='confirm'?first.length:L.len;
+  if(entry.length>=max)return;
+  entry+=k;dots();
+  if(padMode!=='new'&&entry.length===max)setTimeout(submit,120)}
+async function submit(){
+  const pin=entry;
+  if(padMode==='new'){first=pin;showPad('confirm','Enter the same PIN again');return}
+  busy=true;
+  try{
+    if(padMode==='confirm'){
+      if(pin!==first){showPad('new','Those didn’t match. Choose a PIN again');wrong('Those didn’t match. Choose a PIN again');return}
+      const salt=crypto.getRandomValues(new Uint8Array(16));
+      const rec={salt:b64(salt),hash:await derive(pin,salt,IT),it:IT,len:pin.length,fails:0,until:0};
+      if(!lockPut(rec)){closePad();toast('Couldn’t save the PIN on this phone');return}
+      L=rec;closePad();renderMore();toast('PIN set. The app now locks when you leave it.');return}
+    if(await derive(pin,unb64(L.salt),L.it||IT)===L.hash){L.fails=0;L.until=0;lockPut(L);closePad();return}
+    L.fails=(L.fails||0)+1;
+    if(L.fails%TRIES===0)L.until=Date.now()+30e3*(L.fails/TRIES);
+    lockPut(L);wrong('Wrong PIN');if(waitLeft())countdown()
+  }finally{busy=false}}
+$('#pad').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b)press(b.dataset.k)});
+addEventListener('keydown',e=>{if(!padMode)return;
+  if(/^\d$/.test(e.key))press(e.key);else if(e.key==='Backspace')press('del');else if(e.key==='Enter')press('ok');
+  else if(e.key==='Escape'&&padMode!=='unlock')closePad();else return;
+  e.preventDefault();e.stopPropagation()},true);
+$('#lkCancel').onclick=()=>{after=null;closePad()};
+$('#lkForgot').onclick=()=>{$('#lkMain').hidden=true;$('#lkReset').hidden=false;$('#lkBack').focus()};
+$('#lkBack').onclick=()=>{$('#lkReset').hidden=true;$('#lkMain').hidden=false;if(waitLeft())countdown()};
+$('#lkErase').onclick=()=>{
+  try{localStorage.removeItem(KEY);localStorage.removeItem(KEY+'.broken');localStorage.removeItem(OLDKEY)}catch(e){}
+  lockPut(null);L=null;demo=false;S=fresh();save();after=null;closePad();render();toast('Everything erased. Restore a backup in Settings if you have one.')};
+$('#lockBtns').addEventListener('click',e=>{const id=e.target.closest('button')?.id;
+  if(id==='pinSet')showPad('new','Choose a PIN of 4 to 8 digits');
+  else if(id==='pinLockNow')lockNow();
+  else if(id==='pinChange')verify('Enter your current PIN',()=>showPad('new','Choose a new PIN of 4 to 8 digits'));
+  else if(id==='pinOff')verify('Enter your PIN to turn the lock off',()=>{lockPut(null);L=null;renderMore();toast('App lock turned off')})});
+// Hide the app while it's in the background (so it isn't readable in the app switcher), and ask for the PIN on return.
+document.addEventListener('visibilitychange',()=>{
+  if(!L)return;
+  if(document.hidden){hiddenAt=Date.now();if(padMode!=='unlock')html.classList.add('veil')}
+  else if(padMode!=='unlock'&&Date.now()-hiddenAt>GRACE)lockNow();
+  else html.classList.remove('veil')});
+addEventListener('storage',e=>{if(e.key===LOCK){L=lockGet();if(!L&&padMode==='unlock')closePad();if(view==='more')renderMore()}});
 
 /* routing */
 function render(){
@@ -584,8 +719,8 @@ $('#presetEd').addEventListener('change',e=>{
   else{p[f]=num(inp.value,f==='ml'?1:0,f==='ml'?5000:f==='abv'?96:1e4,p[f]);if(f!=='price'||inp.value!=='')inp.value=p[f]||(f==='price'?'':p[f])}
   save();row.querySelector('.pinfo').textContent=pinfo(p)});
 $('#addPreset').onclick=()=>{S.presets.push({id:'p'+Date.now().toString(36),name:'New drink',ml:330,abv:5,price:0});save();renderMore();const ins=$$('#presetEd [data-f=name]');ins[ins.length-1]?.select()};
-$('#dlJson').onclick=()=>{download(`dry-days-backup-${K(today())}.json`,backup(),'application/json');toast('Backup saved to Downloads')};
-$('#dlCsv').onclick=()=>{download(`dry-days-${K(today())}.csv`,csv(),'text/csv');toast('CSV saved to Downloads')};
+$('#dlJson').onclick=()=>{download(`tally-backup-${K(today())}.json`,backup(),'application/json');toast('Backup saved to Downloads')};
+$('#dlCsv').onclick=()=>{download(`tally-${K(today())}.csv`,csv(),'text/csv');toast('CSV saved to Downloads')};
 $('#cpJson').onclick=()=>{const txt=backup();navigator.clipboard.writeText(txt).then(()=>toast('Backup copied. Paste it somewhere safe.')).catch(()=>{const o=$('#copyOut');o.hidden=false;o.value=txt;o.focus();o.select();toast('Copy the selected text below')})};
 $('#restoreFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(f)restore(await f.text())};
 $('#pasteBtn').onclick=()=>{const b=$('#pasteBox');b.hidden=!b.hidden;$('#pasteBtn').setAttribute('aria-expanded',String(!b.hidden));if(!b.hidden)$('#pasteTxt').focus()};
@@ -600,6 +735,7 @@ addEventListener('storage',e=>{if(e.key===KEY&&!demo){load();render()}});
 /* start */
 $('#wkd').innerHTML=Array.from({length:7},(_,i)=>`<span>${esc(add(monday(today()),i).toLocaleDateString(undefined,{weekday:'short'}))}</span>`).join('');
 $$('[data-legend]').forEach(l=>l.innerHTML=LEG.map(([c,t])=>`<span><i class="z-${c}"></i>${t}</span>`).join(''));
+if(L)lockNow();else html.classList.remove('locked');
 load();cur=today();calM=new Date(cur.getFullYear(),cur.getMonth(),1);
 addEventListener('hashchange',route);route();
 if(!storeOK)$('#noStore').hidden=false;

@@ -1,7 +1,7 @@
 {
-  "name": "Dry Days",
-  "short_name": "Dry Days",
-  "description": "Log drinks and dry days. Everything stays on your phone.",
+  "name": "Tally",
+  "short_name": "Tally",
+  "description": "A simple daily tally. Everything stays on your phone.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

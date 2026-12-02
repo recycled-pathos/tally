@@ -1,29 +1,32 @@
-# Dry Days
+# Tally
 
-A small drink tracker that runs in the browser and installs on Android like an app.
+A small daily tracker that runs in the browser and installs on Android like an app.
 Everything you log is stored on the phone itself (browser localStorage). There's no account, no server, and no tracking.
 
-## Put it on your phone (GitHub Pages, free)
+Live at https://recycled-pathos.github.io/tally/ (GitHub Pages, deployed from the root of `main`).
 
-The app has to be served over https once so Chrome can install it and cache it for offline use. After that it runs without a connection.
+## Put it on your phone
 
-1. Create a new repository on github.com, e.g. `drydays`. Public is fine: only the app's code is in it, never your data.
-2. Click **Add file > Upload files**, drag in every file from this folder, and commit.
-3. Go to **Settings > Pages**. Under *Build and deployment* choose **Deploy from a branch**, branch `main`, folder `/ (root)`, and save.
-4. After a minute or two the app is live at `https://YOUR-USERNAME.github.io/drydays/`.
-5. Open that address in Chrome on your Android phone, then tap **⋮ > Add to home screen** (or **Install app**).
+1. Open the address above in Chrome on Android.
+2. Tap **⋮ > Add to home screen** (or **Install app**).
+3. Optional: **Settings > App lock > Set a PIN**.
 
-Any other static host works too (Netlify, Cloudflare Pages, your own server). Just upload the files as they are.
+## App lock
+
+- With a PIN set, the app asks for it when it opens, and when you return to it after more than 15 seconds away. While it's in the background its content is hidden, so it isn't readable in the app switcher.
+- Only a salted PBKDF2 hash of the PIN is kept (under `tally.lock` in localStorage), separate from the log. Five wrong tries in a row pause entry for 30 seconds, then longer.
+- It's a privacy screen against someone picking up your unlocked phone, not encryption. Your phone's own screen lock and storage encryption are what protect the data on disk.
+- Forgot the PIN? The lock screen offers to erase everything so you can start over or restore a backup.
+- Backup files aren't protected by the PIN.
 
 ## Your data
 
-- It lives only in Chrome on that phone. Clearing Chrome's site data for the address, or uninstalling the app, deletes it.
+- It lives only in Chrome on that phone. Clearing Chrome's site data for `recycled-pathos.github.io`, or uninstalling the app with "delete data" ticked, deletes it.
 - Use **Settings > Backup** now and then: *Download backup* saves a JSON file you can restore later, even on a new phone. *Download CSV* gives you a spreadsheet-friendly export.
-- If you move the app to a different address, the new address starts empty. Restore a backup there.
 
 ## Updating the app
 
-If you change any file, also change `const V = 'drydays-v1'` in `sw.js` (to `v2`, and so on). That way the phone picks up the new version the next time you open it (it may take two launches).
+If you change any file, also bump `const V` in `sw.js` (`tally-v3` to `tally-v4`, and so on). That way the phone picks up the new version the next time you open it (it may take two launches).
 
 ## Files
 
