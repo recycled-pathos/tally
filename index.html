@@ -90,7 +90,23 @@ textarea{resize:vertical;display:block;line-height:1.4}
 .pc.has .padd{border-color:var(--ink);background:var(--bg)}
 .cnt{position:absolute;top:10px;right:12px;font-size:20px;font-weight:800;pointer-events:none;font-variant-numeric:tabular-nums}
 .pminus{position:absolute;right:3px;bottom:3px;width:44px;height:44px;border-radius:12px;border:0;background:transparent;font-size:28px;line-height:1;color:var(--ink);padding:0}
+.padd{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .cform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+/* add-a-drink sheet */
+.sheet{place-items:end center;padding:0}
+.sheet .mbox{max-width:560px;border-radius:22px 22px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;max-height:92dvh;overflow-y:auto}
+.sh-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sh-h h2{margin:0}
+.sh-l{font-size:13px;font-weight:700;color:var(--mute);margin:14px 0 6px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin:0 -2px;scrollbar-width:none}
+.chip{flex:none;min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:700;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.sh-row{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+.step{display:flex;align-items:center;gap:12px}
+.step .ib{font-size:24px;font-weight:700}
+.step output{min-width:2ch;text-align:center;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.sh-prev{margin:14px 0 6px;padding:10px 12px;border-radius:12px;background:var(--surf)}
+.sh-prev b{font-size:18px}
 .cform label,.prow label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mute)}
 .cform input,.prow input{color:var(--ink)}
 .full{grid-column:1/-1}
@@ -217,16 +233,8 @@ textarea{resize:vertical;display:block;line-height:1.4}
   <button id="dryBtn" class="big">Mark as dry day</button>
   <h2>Add a drink</h2>
   <div id="presets" class="grid"></div>
-  <button id="customBtn" class="ghost wide" aria-expanded="false" aria-controls="customForm">Something else…</button>
-  <form id="customForm" class="card cform" hidden>
-    <label class="full">Name<input id="cName" value="Drink" maxlength="40" autocomplete="off"></label>
-    <label>Amount (ml)<input id="cMl" inputmode="decimal" autocomplete="off" value="330"></label>
-    <label>Alcohol %<input id="cAbv" inputmode="decimal" autocomplete="off" value="5"></label>
-    <label>How many<input id="cCount" type="number" inputmode="numeric" min="1" max="30" value="1"></label>
-    <p id="cPrev" class="mute full"></p>
-    <label class="chk full"><input type="checkbox" id="cKeep"> Add to my drinks list</label>
-    <button class="big full" type="submit">Add</button>
-  </form>
+  <button id="customBtn" class="ghost wide" aria-haspopup="dialog">Different size or strength…</button>
+  <p class="mute small" style="margin-top:8px">Tip: press and hold a drink to adjust it before adding.</p>
   <h2>Note</h2>
   <textarea id="note" rows="2" maxlength="500" placeholder="Where were you? How did you feel?"></textarea>
   <div id="weekCard" class="card"></div>
@@ -273,6 +281,7 @@ textarea{resize:vertical;display:block;line-height:1.4}
   <p class="mute small">Size and strength set how much each drink counts. Add a price to track spending. Changes apply to drinks you add from now on.</p>
   <div id="presetEd"></div>
   <button class="ghost wide" id="addPreset">Add a drink type</button>
+  <button class="ghost wide" id="resetPresets">Reset to standard US drinks</button>
   <h2>App lock</h2>
   <p class="mute" id="lockInfo"></p>
   <div class="btns" id="lockBtns"></div>
@@ -300,6 +309,26 @@ textarea{resize:vertical;display:block;line-height:1.4}
 </nav>
 <div id="toast" class="toast" role="status" hidden><span id="tText"></span><button id="tUndo">Undo</button></div>
 <div id="modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mText"><div class="mbox"><p id="mText"></p><div class="btns"><button class="ghost" id="mNo">Cancel</button><button class="big sm danger" id="mYes">OK</button></div></div></div>
+<div id="sheet" class="modal sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shT">
+  <form class="mbox" id="shForm" novalidate>
+    <div class="sh-h"><h2 id="shT">Add a drink</h2><span id="shDay" class="mute"></span></div>
+    <p class="sh-l">Start from</p>
+    <div class="chips" id="shFrom"></div>
+    <div class="cform">
+      <label class="full">Name<input id="cName" maxlength="40" autocomplete="off"></label>
+      <label>Amount (ml)<input id="cMl" inputmode="decimal" autocomplete="off"></label>
+      <label>Alcohol %<input id="cAbv" inputmode="decimal" autocomplete="off"></label>
+      <label>Price<input id="cPrice" inputmode="decimal" autocomplete="off" placeholder="–"></label>
+    </div>
+    <p class="sh-l">How much of it</p>
+    <div class="chips" id="shPortion"></div>
+    <div class="sh-row"><span class="sh-l" style="margin:0">How many</span>
+      <div class="step"><button type="button" class="ib" id="cMinus" aria-label="One fewer">−</button><output id="cCount" aria-live="polite">1</output><button type="button" class="ib" id="cPlus" aria-label="One more">+</button></div></div>
+    <p id="cPrev" class="sh-prev" aria-live="polite"></p>
+    <label class="chk"><input type="checkbox" id="cKeep"> Save to my drinks list</label>
+    <div class="btns"><button type="button" class="ghost" id="shCancel">Cancel</button><button class="big sm" type="submit" id="shAdd">Add</button></div>
+  </form>
+</div>
 <div id="lock" role="dialog" aria-modal="true" aria-labelledby="lkT">
   <div class="lk">
     <img src="icon.svg" alt="">
@@ -337,12 +366,15 @@ const monday=d=>add(d,-((d.getDay()+6)%7));
 const num=(v,lo,hi,d)=>{v=parseFloat(String(v).replace(',','.'));return isFinite(v)?Math.min(hi,Math.max(lo,v)):d};
 const fmt=x=>(Math.round(x*10)/10).toLocaleString(undefined,{maximumFractionDigits:1});
 const grams=(ml,abv)=>ml*abv/100*0.789;
-const vol=ml=>ml>=100?(ml/1000).toLocaleString(undefined,{maximumFractionDigits:3})+' l':(ml/10).toLocaleString(undefined,{maximumFractionDigits:1})+' cl';
+const vol=ml=>fmt(ml)+' ml';
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
 const framed=(()=>{try{return self!==top}catch(e){return true}})();
 
-const PRESETS=[['beer','Beer',500,5],['small','Small beer',330,5],['wine','Wine',150,12.5],['fizz','Sparkling wine',100,11],['spritz','Spritz',250,8],['long','Long drink',250,6.4],['cocktail','Cocktail',150,13],['shot','Shot',20,40]]
+// US serving sizes: 12 oz beer, 16 oz pint, 5 oz wine, 1.5 oz shot; each is about one US standard drink (14 g) except the pint and light beer.
+const PRESETS=[['beer','Beer',355,5],['pint','Pint of beer',473,5],['light','Light beer',355,4.2],['wine','Wine',148,12],['shot','Shot',44,40],['mixed','Mixed drink',250,7]]
   .map(([id,name,ml,abv])=>({id,name,ml,abv,price:0}));
+// the list earlier versions started with; an untouched copy of it is swapped for the one above
+const OLDPRESETS='beer|Beer|500|5,small|Small beer|330|5,wine|Wine|150|12.5,fizz|Sparkling wine|100|11,spritz|Spritz|250|8,long|Long drink|250|6.4,cocktail|Cocktail|150|13,shot|Shot|20|40';
 const fresh=()=>({v:1,days:{},presets:structuredClone(PRESETS),settings:{limit:7,dryGoal:3,stdG:14,cur:'€',sv:2}});
 
 function clean(o){
@@ -351,6 +383,7 @@ function clean(o){
   n.settings={limit:Math.round(num(st.limit,0,999,7)),dryGoal:Math.round(num(st.dryGoal,0,7,3)),stdG:[8,10,12,14].includes(+st.stdG)?+st.stdG:14,cur:String(st.cur??'€').slice(0,3),sv:2};
   if(!st.sv&&+st.stdG===10){n.settings.stdG=14;if(n.settings.limit===10)n.settings.limit=7}
   if(Array.isArray(o.presets))n.presets=o.presets.filter(p=>p&&p.id).map(p=>({id:String(p.id).slice(0,60),name:String(p.name||'Drink').slice(0,40),ml:num(p.ml,1,5000,330),abv:num(p.abv,0,96,5),price:num(p.price,0,1e4,0)}));
+  if(n.presets.map(p=>[p.id,p.name,p.ml,p.abv].join('|')).join(',')===OLDPRESETS){const pr=Object.fromEntries(n.presets.map(p=>[p.id,p.price]));n.presets=structuredClone(PRESETS).map(p=>({...p,price:pr[p.id]||0}))}
   const days=o.days&&typeof o.days==='object'?o.days:{};
   for(const k of Object.keys(days)){
     if(!/^\d{4}-\d\d-\d\d$/.test(k))continue;
@@ -562,7 +595,7 @@ async function restore(text){
 
 /* sample data for the preview */
 function sample(){
-  const s=fresh(),price={beer:4.5,small:3.5,wine:5.5,fizz:4,spritz:6.5,long:7,cocktail:9,shot:3};
+  const s=fresh(),price={beer:6,pint:7,light:5,wine:9,shot:6,mixed:10};
   s.presets.forEach(p=>p.price=price[p.id]||0);
   let seed=20261202;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
   const notes=['Dinner at Anna’s','Football with the team','Work drinks','Long week','Birthday party'];
@@ -573,7 +606,7 @@ function sample(){
     if(rnd()<.06)continue;
     const p=(wd>=4?.8:wd===3?.4:.22)*(i>70?1:.65);
     if(rnd()>=p){s.days[k]={dry:true};continue}
-    const opts=wd>=4?['beer','wine','spritz','cocktail','long','shot','fizz']:['beer','small','wine'],drinks=[];
+    const opts=wd>=4?['beer','pint','wine','shot','mixed','light']:['beer','light','wine'],drinks=[];
     for(let j=0;j<(wd>=4&&rnd()<.45?2:1);j++){const pr=pick(opts[Math.floor(rnd()*opts.length)]);if(drinks.some(x=>x.id===pr.id))continue;
       drinks.push({id:pr.id,n:pr.name,g:+grams(pr.ml,pr.abv).toFixed(2),c:1+Math.floor(rnd()*(wd>=4?3:2)),p:pr.price})}
     s.days[k]={drinks};if(rnd()<.18)s.days[k].note=notes[Math.floor(rnd()*notes.length)]}
@@ -678,16 +711,58 @@ $('#nextDay').onclick=()=>{if(cur<today()){cur=add(cur,1);renderLog()}};
 $('#dayInput').onclick=e=>{try{e.target.showPicker()}catch(_){}};
 $('#dayInput').onchange=e=>{if(!e.target.value)return;const d=P(e.target.value);cur=d>today()?today():d;renderLog()};
 $('#dryBtn').onclick=()=>{const k=K(cur),on=state(k)!=='dry';buzz();change(on?'Marked as dry day':'Dry day removed',()=>setDry(k,on))};
-$('#customBtn').onclick=()=>{const f=$('#customForm');f.hidden=!f.hidden;$('#customBtn').setAttribute('aria-expanded',String(!f.hidden));cPrev();if(!f.hidden)$('#cName').select()};
-const cPrev=()=>{const g=grams(num($('#cMl').value,0,5000,0),num($('#cAbv').value,0,96,0))*num($('#cCount').value,1,30,1);$('#cPrev').textContent=`= ${fmt(std(g))} standard drinks (${fmt(g)} g alcohol)`};
-['#cMl','#cAbv','#cCount'].forEach(s=>$(s).oninput=cPrev);
-$('#customForm').onsubmit=e=>{
-  e.preventDefault();
-  const name=$('#cName').value.trim().slice(0,40)||'Drink',ml=num($('#cMl').value,1,5000,330),abv=num($('#cAbv').value,0,96,5),c=Math.round(num($('#cCount').value,1,30,1)),k=K(cur);
-  let p={id:'x-'+name.toLowerCase().replace(/\W+/g,'-')+'-'+ml+'-'+abv,name,ml,abv,price:0};
-  const keep=$('#cKeep').checked;buzz();
-  change(`Added ${c} × ${name}`,()=>{if(keep){p={...p,id:'p'+Date.now().toString(36)};S.presets.push(p)}addDrink(k,p,c)});
-  $('#customForm').hidden=true;$('#customBtn').setAttribute('aria-expanded','false');$('#cKeep').checked=false};
+/* add-a-drink sheet: start from a drink, then change size, strength, portion and count */
+const PORTIONS=[['¼',1/4],['⅓',1/3],['½',1/2],['¾',3/4],['1',1],['1½',3/2],['2',2]];
+let shSrc=null,shPor=1,shN=1;
+function shFill(p){$('#cName').value=p?.name||'Drink';$('#cMl').value=p?p.ml:'';$('#cAbv').value=p?p.abv:'';$('#cPrice').value=p?.price||''}
+function shChips(){
+  $('#shFrom').innerHTML=S.presets.map((p,i)=>`<button type="button" class="chip" data-from="${i}" aria-pressed="${shSrc===p}">${esc(p.name)}</button>`).join('')+`<button type="button" class="chip" data-from="-1" aria-pressed="${!shSrc}">Other</button>`;
+  $('#shPortion').innerHTML=PORTIONS.map(([l,v])=>`<button type="button" class="chip" data-por="${v}" aria-pressed="${v===shPor}" aria-label="${l==='1'?'A full one':l+' of one'}">${l}</button>`).join('')}
+function shCalc(){
+  const base=$('#cName').value.trim().slice(0,40)||'Drink',ml=num($('#cMl').value,0,5000,0),abv=num($('#cAbv').value,0,96,0),price=num($('#cPrice').value,0,1e4,0);
+  const eml=Math.round(ml*shPor*10)/10,g=+grams(eml,abv).toFixed(2),pl=PORTIONS.find(x=>x[1]===shPor)[0];
+  const s=shSrc,plain=!!s&&shPor===1&&base===s.name&&ml===s.ml&&abv===s.abv&&price===(+s.price||0);
+  const bits=[];if(s&&base===s.name){if(abv!==s.abv)bits.push(fmt(abv)+'%');if(ml!==s.ml)bits.push(fmt(ml)+' ml')}
+  if(shPor!==1)bits.push(pl);
+  const name=[base,...bits].join(' · ').slice(0,40);
+  return{ok:eml>0,name,eml,abv,g,n:shN,price:Math.round(price*shPor*100)/100,plain}}
+function cPrev(){
+  const v=shCalc();$('#shAdd').disabled=!v.ok;$('#cCount').textContent=shN;
+  $('#cPrev').innerHTML=v.ok?`<b>${fmt(std(v.g*v.n))} standard drink${std(v.g*v.n)===1?'':'s'}</b> · ${fmt(v.g*v.n)} g alcohol<br><span class="mute small">${v.n} × ${esc(v.name)}, ${fmt(v.eml)} ml each${v.price?' · '+money(v.price*v.n):''}</span>`:'<span class="mute">Enter an amount in ml.</span>'}
+function openSheet(p){
+  shSrc=p||null;shPor=1;shN=1;shFill(p);$('#cKeep').checked=false;shChips();cPrev();
+  $('#shDay').textContent=$('#dayTitle').textContent+', '+$('#daySub').textContent;
+  $('#sheet').hidden=false;$('#sheet .mbox').scrollTop=0;$('#shT').focus()}
+function closeSheet(){$('#sheet').hidden=true;$('#customBtn').focus({preventScroll:true})}
+$('#shT').tabIndex=-1;
+$('#customBtn').onclick=()=>openSheet(null);
+$('#shCancel').onclick=closeSheet;
+$('#sheet').onclick=e=>{if(e.target===$('#sheet'))closeSheet();
+  const f=e.target.closest('[data-from]'),q=e.target.closest('[data-por]');
+  if(f){shSrc=S.presets[+f.dataset.from]||null;shFill(shSrc);shChips();cPrev()}
+  if(q){shPor=+q.dataset.por;shChips();cPrev()}};
+['#cName','#cMl','#cAbv','#cPrice'].forEach(s=>$(s).oninput=cPrev);
+$('#cMinus').onclick=()=>{shN=Math.max(1,shN-1);cPrev()};
+$('#cPlus').onclick=()=>{shN=Math.min(30,shN+1);cPrev()};
+$('#shForm').onsubmit=e=>{
+  e.preventDefault();const v=shCalc();if(!v.ok)return;
+  const k=K(cur),keep=$('#cKeep').checked,src=shSrc;closeSheet();buzz();
+  change(`Added ${v.n>1?v.n+' × ':''}${v.name}`,()=>{
+    let p;
+    if(keep){p={id:'p'+Date.now().toString(36),name:v.name,ml:v.eml,abv:v.abv,price:v.price};S.presets.push(p)}
+    else if(v.plain)p=src;
+    else p={id:('x-'+v.name.toLowerCase().replace(/\W+/g,'-')+'-'+v.eml+'-'+v.abv).slice(0,60),name:v.name,ml:v.eml,abv:v.abv,price:v.price};
+    addDrink(k,p,v.n)})};
+// press and hold a drink tile to open the sheet with that drink filled in
+{
+  const box=$('#presets');let holdT,held=false,hx=0,hy=0;
+  const hold=b=>{const p=S.presets.find(p=>p.id===b.dataset.add);if(p){held=true;buzz();openSheet(p)}};
+  box.addEventListener('pointerdown',e=>{held=false;const b=e.target.closest('[data-add]');if(!b||e.button>0)return;hx=e.clientX;hy=e.clientY;clearTimeout(holdT);holdT=setTimeout(()=>hold(b),450)});
+  for(const t of['pointerup','pointercancel','pointerleave'])box.addEventListener(t,()=>clearTimeout(holdT));
+  box.addEventListener('pointermove',e=>{if(Math.hypot(e.clientX-hx,e.clientY-hy)>10)clearTimeout(holdT)});
+  box.addEventListener('contextmenu',e=>{const b=e.target.closest('[data-add]');if(!b)return;e.preventDefault();clearTimeout(holdT);if(!held)hold(b)});
+  box.addEventListener('click',e=>{if(held){held=false;e.preventDefault();e.stopPropagation()}},true);
+}
 let noteT;
 $('#note').oninput=e=>{clearTimeout(noteT);const k=K(cur),v=e.target.value;noteT=setTimeout(()=>{rec(k).note=v.slice(0,500);tidy(k);save();$('#emptyLog').hidden=demo||Object.keys(S.days).length>0},400)};
 $('#prevMon').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()-1,1);renderCal()};
@@ -718,6 +793,7 @@ $('#presetEd').addEventListener('change',e=>{
   if(f==='name')p.name=inp.value.trim().slice(0,40)||'Drink';
   else{p[f]=num(inp.value,f==='ml'?1:0,f==='ml'?5000:f==='abv'?96:1e4,p[f]);if(f!=='price'||inp.value!=='')inp.value=p[f]||(f==='price'?'':p[f])}
   save();row.querySelector('.pinfo').textContent=pinfo(p)});
+$('#resetPresets').onclick=async()=>{if(await ask('Replace your drink list with the standard US drinks (12 oz beer, 16 oz pint, light beer, 5 oz wine, 1.5 oz shot, mixed drink)? Days you’ve already logged don’t change.','Replace'))change('Drink list reset',()=>{S.presets=structuredClone(PRESETS)})};
 $('#addPreset').onclick=()=>{S.presets.push({id:'p'+Date.now().toString(36),name:'New drink',ml:330,abv:5,price:0});save();renderMore();const ins=$$('#presetEd [data-f=name]');ins[ins.length-1]?.select()};
 $('#dlJson').onclick=()=>{download(`tally-backup-${K(today())}.json`,backup(),'application/json');toast('Backup saved to Downloads')};
 $('#dlCsv').onclick=()=>{download(`tally-${K(today())}.csv`,csv(),'text/csv');toast('CSV saved to Downloads')};
@@ -727,7 +803,7 @@ $('#pasteBtn').onclick=()=>{const b=$('#pasteBox');b.hidden=!b.hidden;$('#pasteB
 $('#pasteGo').onclick=()=>restore($('#pasteTxt').value);
 $('#erase').onclick=async()=>{if(await ask('Erase every logged day, note and setting on this phone? Download a backup first if you might want it later.','Erase'))change('Everything erased',()=>{S=fresh()})};
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;if(view==='more')renderMore()});
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#modal').hidden)$('#mNo').click()});
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('#modal').hidden)$('#mNo').click();else if(!$('#sheet').hidden)closeSheet()});
 let dayKey=K(today());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const nk=K(today());if(nk!==dayKey){if(K(cur)===dayKey)cur=today();dayKey=nk;render()}});
 addEventListener('storage',e=>{if(e.key===KEY&&!demo){load();render()}});
