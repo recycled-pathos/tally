@@ -97,6 +97,7 @@ textarea{resize:vertical;display:block;line-height:1.4}
 .sheet .mbox{max-width:560px;border-radius:22px 22px 0 0;padding:18px 16px calc(16px + env(safe-area-inset-bottom));max-height:92vh;max-height:92dvh;overflow-y:auto}
 .sh-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
 .sh-h h2{margin:0}
+#shT:focus{outline:none}
 .sh-l{font-size:13px;font-weight:700;color:var(--mute);margin:14px 0 6px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;margin:0 -2px;scrollbar-width:none}
 .chip{flex:none;min-height:40px;border-radius:20px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:700;font-size:15px}
@@ -178,6 +179,9 @@ textarea{resize:vertical;display:block;line-height:1.4}
 .field input[type=number]{width:6.5em}
 .prow{background:var(--surf);border-radius:16px;padding:12px;margin-bottom:10px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .pfoot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pmv{display:flex;align-items:center;gap:6px;flex:none}
+.prow{transition:box-shadow .3s}
+.prow.moved{box-shadow:0 0 0 2px var(--dry)}
 .filebtn{position:relative;display:inline-flex;align-items:center;overflow:hidden}
 .filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
 .foot{margin-top:28px}
@@ -278,7 +282,7 @@ textarea{resize:vertical;display:block;line-height:1.4}
   <p class="mute small" id="stdHint" style="margin:8px 0 0"></p>
   <label class="field"><span>Currency</span><input id="sCur" maxlength="3" autocomplete="off"></label>
   <h2>My drinks</h2>
-  <p class="mute small">Size and strength set how much each drink counts. Add a price to track spending. Changes apply to drinks you add from now on.</p>
+  <p class="mute small">Size and strength set how much each drink counts. Add a price to track spending. Changes apply to drinks you add from now on. Use the arrows to change the order they appear in on the Log tab.</p>
   <div id="presetEd"></div>
   <button class="ghost wide" id="addPreset">Add a drink type</button>
   <button class="ghost wide" id="resetPresets">Reset to standard US drinks</button>
@@ -569,7 +573,7 @@ function renderMore(){
   const s=S.settings;
   $('#sLimit').value=s.limit;$('#sDry').value=s.dryGoal;$('#sStd').value=s.stdG;$('#sCur').value=s.cur;
   $('#stdHint').textContent=s.stdG===14?'US standard drink: 12 oz beer at 5%, 5 oz wine at 12%, or 1.5 oz spirits at 40%. Past days recount automatically when you change this.':'Past days recount automatically when you change this.';
-  $('#presetEd').innerHTML=S.presets.map((p,i)=>`<div class="prow" data-i="${i}"><label class="full">Name<input data-f="name" value="${esc(p.name)}" maxlength="40" autocomplete="off"></label><label>Size (ml)<input data-f="ml" inputmode="decimal" autocomplete="off" value="${p.ml}"></label><label>Alcohol %<input data-f="abv" inputmode="decimal" autocomplete="off" value="${p.abv}"></label><label>Price<input data-f="price" inputmode="decimal" autocomplete="off" value="${p.price||''}" placeholder="–"></label><div class="pfoot"><span class="mute small pinfo">${pinfo(p)}</span><button class="ghost sm danger" data-del="${i}">Remove</button></div></div>`).join('');
+  $('#presetEd').innerHTML=S.presets.map((p,i)=>`<div class="prow" data-i="${i}"><label class="full">Name<input data-f="name" value="${esc(p.name)}" maxlength="40" autocomplete="off"></label><label>Size (ml)<input data-f="ml" inputmode="decimal" autocomplete="off" value="${p.ml}"></label><label>Alcohol %<input data-f="abv" inputmode="decimal" autocomplete="off" value="${p.abv}"></label><label>Price<input data-f="price" inputmode="decimal" autocomplete="off" value="${p.price||''}" placeholder="–"></label><div class="pfoot"><span class="mute small pinfo">${pinfo(p)}</span><span class="pmv"><button class="ib" data-mv="${i}" data-dir="-1" aria-label="Move ${esc(p.name)} up"${i?'':' disabled'}><svg class="i" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></svg></button><button class="ib" data-mv="${i}" data-dir="1" aria-label="Move ${esc(p.name)} down"${i<S.presets.length-1?'':' disabled'}><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button><button class="ghost sm danger" data-del="${i}">Remove</button></span></div></div>`).join('');
   const n=Object.keys(S.days).length;
   $('#storeInfo').textContent=demo?'Showing sample data; your own log is untouched.':`${plural(n,'day')} saved on this device${persisted?', protected from automatic clean-up':''}.`;
   $('#lockInfo').textContent=!canLock?'App lock works once the app is opened from its https address.':L?`On. The app asks for your PIN when you open it, or when you come back to it after more than ${GRACE/1e3} seconds. Backup files aren't protected by the PIN.`:'Off. Set a PIN so someone who picks up your phone can’t open your log.';
@@ -698,6 +702,7 @@ function render(){
   $('#demoBar').hidden=!demo;$('#noStore').hidden=storeOK;
   ({log:renderLog,calendar:renderCal,stats:renderStats,more:renderMore})[view]()}
 function route(){
+  $('#sheet').hidden=true;
   const v=location.hash.slice(1);view=['log','calendar','stats','more'].includes(v)?v:'log';
   $$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+view));
   $$('.tabs a').forEach(a=>a.dataset.v===view?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
@@ -770,12 +775,19 @@ $('#nextMon').onclick=()=>{calM=new Date(calM.getFullYear(),calM.getMonth()+1,1)
 $('#tUndo').onclick=()=>{const f=undoFn;undoFn=null;$('#toast').hidden=true;f?.()};
 $('#exitDemo').onclick=exitDemo;
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-add],[data-inc],[data-sub],[data-day],[data-del],[data-demo],#bfYes,#bfNo,#installBtn');if(!t)return;
+  const t=e.target.closest('[data-add],[data-inc],[data-sub],[data-day],[data-del],[data-mv],[data-demo],#bfYes,#bfNo,#installBtn');if(!t)return;
   const k=K(cur),d=t.dataset;
   if('add'in d){const p=S.presets.find(p=>p.id===d.add);if(p){buzz();change(`Added ${p.name}`,()=>addDrink(k,p))}}
   else if('inc'in d){buzz();change('Added one more',()=>incDrink(k,d.inc,1))}
   else if('sub'in d)change('Removed one',()=>incDrink(k,d.sub,-1));
   else if('day'in d){cur=P(d.day);go('log')}
+  else if('mv'in d){
+    document.activeElement?.matches?.('#presetEd input')&&document.activeElement.blur();
+    const i=+d.mv,dir=+d.dir,j=i+dir,ps=S.presets;if(j<0||j>=ps.length)return;
+    [ps[i],ps[j]]=[ps[j],ps[i]];save();renderMore();
+    const row=$(`#presetEd .prow[data-i="${j}"]`),b=row.querySelector(`[data-dir="${dir}"]`);
+    (b.disabled?row.querySelector(`[data-dir="${-dir}"]`):b).focus({preventScroll:true});
+    row.scrollIntoView({block:'nearest',behavior:'smooth'});row.classList.add('moved');setTimeout(()=>row.classList.remove('moved'),700)}
   else if('del'in d){const p=S.presets[+d.del];if(p)change(`Removed ${p.name}`,()=>S.presets.splice(+d.del,1))}
   else if('demo'in d)enterDemo();
   else if(t.id==='bfNo'){dismissed=K(today());renderLog()}
